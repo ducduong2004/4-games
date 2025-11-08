@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <title>Tetris game </title>
+    <style>
+        body {
+            text-align: center;;
+            background-color: black;
+            color: white;
+        }
+
+        table {
+            border-collapse: collapse;
+            margin: 20px auto;
+        }
+
+        td {
+            width: 24px;
+            height: 24px;
+            border: 1px solid #444;
+        }
+
+        .I {
+            background-color: blue;
+        }
+
+        .T {
+            background-color: red;
+        }
+
+        .O {
+            background-color: orange;
+        }
+
+        .S {
+            background-color: green;
+        }
+
+        .Z {
+            background-color: purple;
+        }
+
+        .J {
+            background-color: pink;
+        }
+
+        .L {
+            background-color: skyblue;
+        }
+    </style>
+</head>
+<body>
+<h1>Tetris game </h1>
+<p> Score :<span id="score">0</span></p>
+<table id="board"></table>
+<button id="start">start</button>
+<script>
+    $(function () {
+        // ======= phase 1  : declare parameters
+        // board game size
+        const Row = 20;
+        const Col = 10;
+        // chứa các mảng 2 chiếu đại diện cho các khối trong game
+        const shapes = {
+            I: [[1, 1, 1, 1]],
+            O: [[1, 1], [1, 1]],
+            T: [[0, 1, 0], [1, 1, 1]],
+            S: [[0, 1, 1], [1, 1, 0]],
+            Z: [[1, 1, 0], [0, 1, 1]],
+            J: [[1, 0, 0], [1, 1, 1]],
+            L: [[0, 0, 1], [1, 1, 1]],
+        }
+        // color chứa  tên các class name
+        const colors = ["I", "T", "O", "Z", "S", "L", "J"];
+        // các giá trị vị trí trong game
+        let cur ;
+        let pos = {x: 3, y: 0};
+        // game state
+        let score = 0;
+        let running = false;
+        // game table color and table render
+        let board = [];
+        let cells = [];
+
+        // ========== phase 2 : create function in game
+        // 1) create board game
+        function CreateBoard() {
+            for (let i = 0; i < Row; i++) {
+                let row = [];
+                let tr = $("<tr/>");
+
+                for (let j = 0; j < Col; j++) {
+                    const td = $("<td/>");
+                    tr.append(td);
+                    row.push(td);
+                }
+                $("#board").append(tr);
+                cells.push(row);
+                board.push(Array(Col).fill(0))
+            }
+        }
+        // draw in ra các ô đã có màu
+        // in ra màu các ô đang di chuyển
+        function Draw () {
+            $("td").removeClass().css("background-color","")
+            // in mau cac o cu
+            for (let i = 0; i < Row; i++) {
+                for (let j = 0; j < Col; j++) {
+                    if(board[i][j]) cells[i][j].addClass(board[i][j])
+                }
+            }
+            // in mau o dang roi
+            cur.shape.forEach((row,y) =>
+                row.forEach((v,x) => {
+                    if(v && pos.y + y >= 0) {
+                        cells[pos.y+ y] [pos.x + x].addClass(cur.color)
+                    }
+            }))
+        }
+        // kiểm tra xem khối có hợp lệ không
+        // với nx và ny từ việc tổng x/y + x,yOff + pos.x/y
+        // nếu ô trong shape có màu
+        // không vượt chạm col , row hay ô khác board[ny][nx]
+        function Collide (xOff =0 , yOff =0 , shape = cur.shape ) {
+            return cur.shape.some ((row,y) =>
+                row.some((v,x) => {
+                let nx = x + pos.x + xOff;
+                let ny = y + pos.y + yOff;
+                return v && (nx < 0  || nx >= Col || ny >= Row || board[ny][nx])
+            }))
+        }
+        // xoay khối theo hướng 90 độ
+        // tạo khối mới với cur.shape[0].map((_,i) => cur.shape.map(row ) => row[i])).reverse();
+        // kiểm tra xem khối khi xoay đã chạm khối khác hay bảng game
+        // if (!collide(1,0) nếu không chạm gán cho cur.shape
+        function Rotate () {
+            let newShape = cur.shape[0].map((_,i) =>
+            cur.shape.map((row) => row[i])).reverse();
+            if(!Collide(1,0,newShape)) cur.shape = newShape;
+        }
+        // ở đây xoá các dòng đã có đủ màu và giữ lại các dòng chứ ít nhất 1 ô không có màu
+        // board.filter((row) => row.some((v)=> !v)
+        // số dòng đủ màu sẽ bằng sống dòng Row - board.length sau khi lọc đi các dòng đủ màu
+        // thêm các dòng với while (board.length < Row ) board.unshift(Array(Col).fill(0))
+        function LineClear () {
+            board = board.filter((row)=> row.some((v) => !v));
+            const clear = Row - board.length;
+            while (board.length < Row) board.unshift(Array(Col).fill(0));
+            score += clear * 20;
+            $("#score").text(score);
+        }
+        // hàm tạo khối
+        // random color với math random * color.length
+        // set lại pos ban đầu
+        // kiểm tra xem khối có chạm đỉnh hay chưa với Collide(0,0)
+        // sử dụng shapes[k].map((row) => row.slice()) lấy ra shape copy
+        function Spawn (){
+            const k = colors[Math.floor((Math.random() * colors.length))]
+            cur = { shape : shapes[k].map((row) => row.slice()) , color : k}
+            pos = {x: 3, y: 0};
+            if(Collide(0,0))  GameOver();
+        }
+        // ở đây dùng alert báo cho ng dùng game kết thúc
+        // reset cur thành null
+        // reset score và hiển thiij lại score
+        // gán loop qua board và gán tất cả = 0 với row.fill(0)
+        function GameOver () {
+            running = false;
+            alert("Game over");
+            score =0;
+            $("#score").text(score);
+            board.forEach((row) => row.fill(0));
+            cur = null;
+        }
+        // duyệt shape của current và gán màu lên board
+        // ở đây gán dùng forEach và check pos.y + y
+        // gán color cho board[pos.y+y][pos.x+x] = cur.color
+        function Merge () {
+            cur.shape.forEach((row ,y) => {
+                row.forEach((v,x) => {
+                    if(v && pos.y + y >= 0){
+                        board[pos.y+y][pos.x+x] = cur.color;
+                    }
+                })
+            })
+        }
+        // kiểm tra xem khối đang rơi chạm khối khác chưa
+        // nếu chưa cho khối rơi tiếp ., tăng y thêm 1 đơn vị
+        // nếu chạm thì gọi merge , line clear , tạo khối mới spawn
+        // cuối cùng drawn
+        function Drop () {
+            if(!Collide(0,1)) pos.y++;
+            else {
+                Merge();
+                LineClear();
+                Spawn();
+            }
+            Draw();
+        }
+        // them key event
+        $(document).keydown((e) => {
+            if (e.key === "ArrowUp" || e.key === " ") Rotate();
+            if (e.key === "ArrowDown") Drop();
+            if (e.key === "ArrowLeft" && !Collide(-1,0)) pos.x--;
+            if (e.key === "ArrowRight" && !Collide(1,0)) pos.x++;
+            Draw();
+        })
+        // them event cho button start
+        $("#start").click(() => {
+            if (running) return;
+            running = true;
+            Spawn();
+            Draw();
+            (function loop() {
+                if (!running) return;
+                Drop();
+                setTimeout(loop, 500);
+
+            })();
+        })
+        CreateBoard();
+    })
+</script>
+</body>
+</html>

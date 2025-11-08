@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pikachu Table (jQuery)</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+      body {
+        background: bisque;
+        text-align: center;
+        margin-top: 20px;
+      }
+
+      table {
+        border-collapse: collapse;
+        margin: 20px auto;
+      }
+
+      td {
+        width: 50px;
+        height: 50px;
+
+        text-align: center;
+
+        border: 1px solid beige;
+        cursor: pointer;
+
+        background: #fff;
+        transition: 0.2s;
+      }
+
+      td.selected {
+        background: orange;
+        transform: scale(1.1);
+      }
+
+      td.hidden {
+        visibility: hidden;
+      }
+
+      img {
+        object-fit: contain;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Pikachu Table</h1>
+    <div id="score">Điểm: 0</div>
+    <button id="restart">Chơi lại</button>
+    <table id="board"></table>
+
+    <script>
+      $(function () {
+        // declare image address !
+        const icons = [
+          "./asset/p1.png",
+          "./asset/p2.png",
+          "./asset/p3.png",
+          "./asset/p4.png",
+          "./asset/p5.png",
+          "./asset/p6.png",
+          "./asset/p7.png",
+          "./asset/p8.png",
+        ];
+        // game board size
+        const rows = 6,
+          cols = 8;
+        // board game
+        let board = [];
+        // int  item selected
+        let first = null;
+        // init score
+        let score = 0;
+
+        const total = rows * cols;
+        let pairs = []; // image holder
+
+        const dirs = [
+          { dr: 0, dc: 1 },
+          { dr: 1, dc: 0 },
+          { dr: 0, dc: -1 },
+          { dr: -1, dc: 0 },
+        ];
+
+        // create icon in board game
+        function createIcon() {
+          pairs = [];
+          // add icons
+          for (let i = 0; i < total / 2; i++) {
+            const icon = icons[i % icons.length];
+            pairs.push(icon, icon);
+          }
+          // suffle icons
+          for (let i = pairs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+          }
+        }
+
+        function createBoardGame() {
+          board = [];
+          for (let r = 0; r < rows; r++) {
+            const $tr = $("<tr>");
+            const row = [];
+            for (let c = 0; c < cols; c++) {
+              const icon = pairs.pop();
+
+              const $img = $("<img>").attr("src", icon);
+
+              const $td = $("<td>")
+                .attr("data-row", r)
+                .attr("data-col", c)
+                .append($img);
+
+              $tr.append($td);
+              row.push(icon);
+            }
+            board.push(row);
+            $("#board").append($tr);
+          }
+        }
+
+        function createBoard() {
+          // init game state and create board game
+          $("#board").empty();
+          score = 0;
+          $("#score").text(`Điểm: ${score}`);
+          first = null;
+          createIcon();
+          createBoardGame();
+        }
+
+        // ======= Xử lý click =======
+        $("#board").on("click", "td", function () {
+          // lấy ra ô đang chọn
+          const $td = $(this);
+
+          if ($td.hasClass("hidden")) return;
+
+          const row = +$td.data("row");
+          const col = +$td.data("col");
+
+          // kiểm tra xem có ô chọn trước đó không
+          // nếu có thì tìm đường đi đến ô đang chọn
+          // nếu không thì set first bằng ô đang chọn
+          if (!first) {
+            first = { $td, row, col };
+            $td.addClass("selected");
+          } else {
+            if (first.row === row && first.col === col) return;
+
+            $td.addClass("selected");
+
+            // ở đây kiểm tra xem 2 ô được chọn có cùng hình hay không
+            const same = board[first.row][first.col] === board[row][col];
+
+            // nếu cùng hình thì tìm đường đi
+            if (same && canConnect(first, { row, col })) {
+              setTimeout(() => {
+                first.$td.addClass("hidden").removeClass("selected");
+                $td.addClass("hidden").removeClass("selected");
+
+                board[first.row][first.col] = null;
+                board[row][col] = null;
+
+                score += 10;
+                $("#score").text("Điểm: " + score);
+
+                first = null;
+              }, 200);
+            } else {
+              setTimeout(() => {
+                first.$td.removeClass("selected");
+                $td.removeClass("selected");
+                first = null;
+              }, 300);
+            }
+          }
+        });
+
+        // canConnect: kiểm tra 2 ô a, b có nối được (≤ 2 góc) không
+        function canConnect(a, b) {
+          // không nối chính nó
+          if (a.row === b.row && a.col === b.col) return false;
+
+          // nếu 1 trong 2 ô đã rỗng (đã ăn) thì false
+          if (board[a.row][a.col] === null || board[b.row][b.col] === null)
+            return false;
+
+          const H = rows + 2;
+          const W = cols + 2;
+
+          // tạo bảng tạm có viền null (để dễ xét biên)
+          const pad = Array.from({ length: H }, (_, i) =>
+            Array.from({ length: W }, (_, j) => {
+              if (i === 0 || j === 0 || i === H - 1 || j === W - 1) return null;
+              return board[i - 1]?.[j - 1] ?? null;
+            })
+          );
+
+          // start / end trên pad (đã +1 vì pad có viền)
+          const start = { r: a.row + 1, c: a.col + 1 };
+          const end = { r: b.row + 1, c: b.col + 1 };
+
+          // -------- Optional fast checks (tối ưu & tránh lỗi)
+          // nếu kề nhau (ngang hoặc dọc) thì nối được ngay
+          if (Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1)
+            return true;
+
+          // kiểm tra đường thẳng ngang (không có vật cản)
+          if (a.row === b.row) {
+            const r = a.row;
+            const c1 = Math.min(a.col, b.col) + 1;
+            const c2 = Math.max(a.col, b.col) - 1;
+            let blocked = false;
+            for (let c = c1; c <= c2; c++) {
+              if (board[r][c] !== null) {
+                blocked = true;
+                break;
+              }
+            }
+            if (!blocked) return true;
+          }
+          // kiểm tra đường thẳng dọc
+          if (a.col === b.col) {
+            const c = a.col;
+            const r1 = Math.min(a.row, b.row) + 1;
+            const r2 = Math.max(a.row, b.row) - 1;
+            let blocked = false;
+            for (let r = r1; r <= r2; r++) {
+              if (board[r][c] !== null) {
+                blocked = true;
+                break;
+              }
+            }
+            if (!blocked) return true;
+          }
+          // -------- end optional fast checks
+
+          // visited[r][c][dir]
+          const visited = Array.from({ length: H }, () =>
+            Array.from({ length: W }, () => [false, false, false, false])
+          );
+
+          const q = [];
+
+          // khởi tạo: push các ô kề start nếu hợp lệ
+          for (let d = 0; d < 4; d++) {
+            const nr = start.r + dirs[d].dr;
+            const nc = start.c + dirs[d].dc;
+            if (!inRange(nr, nc, H, W)) continue;
+
+            // nếu ô là end hoặc ô trống thì được đi
+            if ((nr === end.r && nc === end.c) || pad[nr][nc] === null) {
+              visited[nr][nc][d] = true;
+              q.push({ r: nr, c: nc, dir: d, turns: 0 });
+              if (nr === end.r && nc === end.c) return true; // end ngay cạnh
+            }
+          }
+
+          // BFS
+          while (q.length) {
+            const cur = q.shift();
+            if (cur.r === end.r && cur.c === end.c) return true;
+
+            // 1) đi thẳng (không tăng turns)
+            const fr = cur.r + dirs[cur.dir].dr;
+            const fc = cur.c + dirs[cur.dir].dc;
+            if (
+              inRange(fr, fc, H, W) &&
+              ((fr === end.r && fc === end.c) || pad[fr][fc] === null)
+            ) {
+              if (!visited[fr][fc][cur.dir]) {
+                visited[fr][fc][cur.dir] = true;
+                q.push({ r: fr, c: fc, dir: cur.dir, turns: cur.turns });
+              }
+            }
+
+            // 2) rẽ (tăng turns)
+            for (let nd = 0; nd < 4; nd++) {
+              if (nd === cur.dir) continue;
+              const nr = cur.r + dirs[nd].dr;
+              const nc = cur.c + dirs[nd].dc;
+              const newTurns = cur.turns + 1;
+              if (newTurns > 2) continue;
+
+              if (
+                inRange(nr, nc, H, W) &&
+                ((nr === end.r && nc === end.c) || pad[nr][nc] === null)
+              ) {
+                if (!visited[nr][nc][nd]) {
+                  visited[nr][nc][nd] = true;
+                  q.push({ r: nr, c: nc, dir: nd, turns: newTurns });
+                }
+              }
+            }
+          }
+
+          return false;
+        }
+
+        function inRange(r, c, H, W) {
+          return r >= 0 && r < H && c >= 0 && c < W;
+        }
+
+        $("#restart").click(createBoard);
+
+        // khởi động
+        createBoard();
+      });
+    </script>
+  </body>
+</html>

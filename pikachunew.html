@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+
+    <style> 
+        body {
+            background-color: #fff;
+            text-align: center;
+        }
+        table {
+            background: #fff;
+            margin: 20px auto;
+            border-collapse: collapse;
+        }
+
+        td {
+            width: 60px;
+            height: 60px;
+            border: 1px solid black;
+        }
+
+        img {
+            object-fit: contain ;
+            width: 100%;
+            height: 100%;
+        }
+
+        
+        td.selected {
+            background-color: orange;
+            transform: scale(1.1);
+        }
+
+        td.hidden {
+            visibility: hidden;
+        }
+
+    </style>
+        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+</head>
+<body>
+
+    <table id="board"></table>
+    <button id="start"></button>
+</body>
+<script>
+    $(function () {
+
+        const ROWS = 6;
+        const COLS = 8;
+        const TOTAL = ROWS * COLS;
+
+        let first;
+
+        const icons = [
+                "./asset/1.png",
+                "./asset/2.png",
+                "./asset/3.png",
+                "./asset/4.png",
+                "./asset/5.png",
+                "./asset/6.png",
+        ]
+
+        let pair = []
+            const dirs = [
+                { dr: 0, dc :1 },
+                { dr: 0, dc :-1 },
+                { dr: 1, dc :0 },
+                { dr: -1, dc :0 },
+            ]
+
+        function genIcon() {
+
+            pair= [];
+
+            for(let i = 0; i < TOTAL/2; i++) {
+
+                const icon = icons[(i % icons.length)];
+                pair.push(icon,icon)
+
+
+            }
+
+            for(let i = pair.length - 1 ; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i+1));
+                [pair[i],pair[j]] = [pair[j],pair[i]];
+            }
+
+
+        }
+
+        function generateBoard() {
+            const $board = $("#board").empty();
+                board = [];
+
+                for(let r = 0; r < ROWS; r++) {
+                    const $tr = $("<tr>");
+                    let row = [];
+
+                    for( let c = 0; c < COLS; c++) {
+                        const icon = pair.pop();
+                        const $img = $("<img>").attr("src", icon);
+                        const $td = $("<td>")
+                            .attr("data-row",r)
+                            .attr("data-col",c)
+                            .append($img);
+
+                        $tr.append($td);
+                        row.push(icon);
+                    }
+
+                    $board.append($tr);
+                    board.push(row);
+
+                }
+
+        }
+
+        // click
+
+        $("#board").on("click", "td", function() {
+
+            const $td = $(this);
+
+            const row = $td.data("row");
+            const col = $td.data("col");
+
+            if(!first) {
+                first = {$td, row, col}
+                $td.addClass("selected");
+                return;
+            }
+
+            $td.addClass("selected");
+
+            const same = (board[first.row][first.col] === board[row][col]);
+
+            console.log(same)
+
+            if(!same) {
+                console.log("2 anh khac nhau");
+                $td.removeClass("selected");
+                first.$td.removeClass("selected");
+                first = null;
+                return;
+            }
+
+            if(canConnect(first, {row, col})) {
+                $td.removeClass("selected").addClass("hidden");
+                first.$td.removeClass("selected").addClass("hidden");
+                first = null;
+                return;
+            }
+
+
+
+        })
+
+        function canConnect(a,b) {
+
+            const H = ROWS + 2;
+            const W = COLS + 2;
+
+            const pad = Array.from({length: H}, (_,i) => 
+                Array.from({length: W}, (_,j) => {
+                    if( i === 0 || i === H || j === W || j ===0 ) return null;
+                    return board[i - 1]?.[j - 1] ?? null;
+                })
+            )
+
+            console.table(pad);
+
+            const start = { r: a.row + 1, c: a.col + 1}
+            const end =  { r: b.row + 1, c: b.col + 1}
+
+            if((Math.abs(start.r - end.r)) + Math.abs(start.c - end.c) === 1) {
+                return true;
+            }
+
+            const visited = Array.from({length: H}, () => 
+                Array.from({length: W}, () => {
+                    return [false,false,false,false]
+                }
+            ));
+
+            const queue = []
+
+            for(let d = 0; d < 4; d++) {
+
+                const dc = start.c + dirs[d].dc;
+                const dr = start.r + dirs[d].dr;
+
+                if(!inRange(dc,dr,W,H)) continue;
+
+                if((dc === end.c && dr === end.r) || board[dr][dc] === null) {
+                    visited[dr][dc][d] = true;
+                    queue.push({r: dr,c: dc, dir: d, turn: 0})
+
+                }
+
+
+            }
+
+            while(queue.length) {
+
+                const current = queue.shift();
+
+                //di thang
+
+                // re huong
+
+            }
+
+            return false;
+        }
+
+        genIcon();
+        generateBoard();
+
+    })
+</script>
+
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Snake Game</title>
+    <style>
+
+body {
+  background: #222;
+  color: #fff;
+  text-align: center;
+}
+table {
+  border-collapse: collapse;
+  margin: 20px auto;
+}
+td {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #444;
+}
+button {
+  margin: 5px;
+  padding: 8px 15px;
+  cursor: pointer;
+}
+
+.snake {background: greenyellow;}
+.head {background: green;}
+.food {background: red;}
+.obstacle {background: gray;}
+
+    </style>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  </head>
+
+  <body>
+    <h1>Snake Game</h1>
+    <p>Score: <span id="score">0</span> | High: <span id="high">0</span></p>
+    <table id="board"></table>
+    <div>
+      <button id="start">Start</button>
+      <button id="pause">Pause</button>
+      <button id="restart">Restart</button>
+    </div>
+    <script>
+      $(function () {
+          // init board game size
+          const ROWS = 20,
+            COLS = 20,
+            // init speed snake run
+            SPEED = 200;
+
+          // init board , snake , food , obstracles
+          let board = [],
+            snake = [],
+            obstacles = [];
+
+          let food = null;
+          // init direction and predit direction
+          let direction = "right",
+            nextDirection = "right";
+
+          // init game state
+          let running = false,
+            timer = null;
+
+          let score = 0;
+
+          // tạo board game
+          // lưu các thẻ td vào board
+          // render ra các thẻ tr , td
+          function createBoard() {
+            const $board = $("#board").empty();
+
+            for (let r = 0; r < ROWS; r++) {
+              const row = [],
+                $tr = $("<tr>");
+              for (let c = 0; c < COLS; c++) {
+                const $td = $("<td>");
+                $tr.append($td);
+                row.push($td);
+              }
+              $board.append($tr);
+              board.push(row);
+            }
+          }
+
+          // Khởi tạo lại game
+          // tạo rắn với kích thước là 3
+          // vị trí rắn giữa map
+          // set hướng ban đầu là right
+          // genFood , genObstacles
+          function initGame() {
+            // init snake with length = 3 
+            const midR = Math.floor(ROWS / 2),
+              midC = Math.floor(COLS / 2);
+
+            snake = [
+              { r: midR, c: midC },
+              { r: midR, c: midC - 1 },
+              { r: midR, c: midC - 2 },
+            ];
+
+            direction = nextDirection = "right";
+            score = 0;
+            $("#score").text(score);
+            generateObstacles();
+            generateFood();
+            draw();
+          }
+          // check food or obstracles
+          // kiểm tra xem vị trí nhận vào có trùng với rắn , obstacle hay không
+          function occupied({ r, c }) {
+              return (
+                  snake.some((s) => s.r === r && s.c === c) ||
+                  obstacles.some((o) => o.r === r && o.c === c)
+              );
+          }
+          // generate obstacles
+          // dùng do while , tạo vị trí ngầu nhiên , rồi kiểm tra với occupired
+          // sau đó push vào obstacle
+          function generateObstacles() {
+            obstacles = [];
+            for (let i = 0; i < 6; i++) {
+              let pos;
+              do {
+                pos = {
+                  r: Math.floor(Math.random() * ROWS),
+                  c: Math.floor(Math.random() * COLS),
+                };
+              } while (occupied(pos));
+              obstacles.push(pos);
+            }
+          }
+
+          // generate food
+          // gắn vị trí cho food trong board và kiểm tra xem có hợp lệ không trong board
+          function generateFood() {
+            let pos;
+            do {
+              pos = {
+                r: Math.floor(Math.random() * ROWS),
+                c: Math.floor(Math.random() * COLS),
+              };
+            } while (occupied(pos));
+            food = pos;
+          }
+
+
+
+          // Vẽ rắn, mồi, vật cản
+          // sử dụng forEach ở obstacles và snake
+          // kiểm tra food , sau đó gán vào board
+          // với snake kiểm tra indexx , nếu === 0 thì gán class head  , còn lại gán snake
+          function draw() {
+            $("td").removeClass("snake head food obstacle");
+            obstacles.forEach((o) => board[o.r][o.c].addClass("obstacle"));
+            snake.forEach((s, i) =>
+              board[s.r][s.c].addClass(i === 0 ? "head" : "snake")
+            );
+            if (food) board[food.r][food.c].addClass("food");
+          }
+
+
+          // snake moving
+          // gán direction thành nextDirection
+          // lấy ra đầu rắn
+          // kiểm tra hướng của rắn ,
+          // lên thì x-- , xuống x++ , trái y-- , phải y++
+          // cho rắn đi xuyên tường bằng %
+          //head.x = (head.x + Row )% Row
+          //head.y = (head.y + Col )% Col
+          // kiểm tra xem rắn đã chạm obstacle hay đuôi
+          // nếu chạm thì game over
+          // thêm head mới vào unshift(head)
+          // nếu rắn ăn food thì công điểm cho ngừoi chơi
+          // nếu không ăn food thì pop()
+          function move() {
+            if (!running) return;
+            direction = nextDirection;
+            const head = { ...snake[0] };
+
+            if (direction === "up") head.r--;
+            if (direction === "down") head.r++;
+            if (direction === "left") head.c--;
+            if (direction === "right") head.c++;
+
+            // snake can go throught wall 
+            head.r = (head.r + ROWS) % ROWS;
+            head.c = (head.c + COLS) % COLS;
+
+            // Va chạm thân hoặc vật cản
+            if (occupied(head)) return gameOver();
+
+            snake.unshift(head);
+
+            // Ăn mồi
+            if (head.r === food.r && head.c === food.c) {
+              score++;
+              $("#score").text(score);
+
+              generateFood();
+            } else {
+              snake.pop();
+            }
+
+            draw();
+          }
+            // set running , tạo timer
+          /// timer = setInterval(moving , 500)
+          function start() {
+            if (running) return;
+            running = true;
+            timer = setInterval(move, SPEED);
+          }
+            // pause game
+          // xoá interval ClearInterval(timer)
+          function pause() {
+            running = false;
+            clearInterval(timer);
+          }
+          // gọi pause và initGame mới
+          function restart() {
+            pause();
+            initGame();
+          }
+            // gọi pause , in ra màn hình , tạo game mới
+          function gameOver() {
+            pause();
+            alert("Game Over!");
+            initGame();
+          }
+
+          // Điều khiển bàn phím
+          // kiểm rta running
+          // kiểm tra hướng phím
+          // các hướng không được ngược nhau
+          // nếu đi thẳng thì không được quay lui và ngươic lại
+          $(document).keydown((e) => {
+            if (!running && e.key.startsWith("Arrow")) start();
+            if (e.key === "ArrowUp" && direction !== "down") nextDirection = "up";
+            if (e.key === "ArrowDown" && direction !== "up") nextDirection = "down";
+            if (e.key === "ArrowLeft" && direction !== "right") nextDirection = "left";
+            if (e.key === "ArrowRight" && direction !== "left") nextDirection = "right";
+          });
+
+          // Gán nút bấm
+          $("#start").click(start);
+          $("#pause").click(pause);
+          $("#restart").click(restart);
+
+          // Khởi động
+          createBoard();
+          initGame();
+        });
+
+    </script>
+  </body>
+</html>

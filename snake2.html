@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake</title>
+
+    <style>
+        body{
+            background: #fff;
+            text-align: center;
+        }
+
+        table {
+            background: #fff;
+            margin: 20px auto;
+            border-collapse: collapse;
+        }
+
+        td {
+            width: 20px;
+            height: 20px;
+            border: 1px solid black;
+        }
+
+        .snake {
+            background: greenyellow;
+        }
+        .head {
+            background: green;
+        }
+        .obstacle {
+            background: gray;
+        }
+        .food {
+            background: red;
+        }
+
+    </style>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <table id="board"></table>
+    <div>
+        <button id="start">Start</button>
+        <button id="pause">Pause</button>
+        <button id="restart">Restart</button>
+    </div>
+</body>
+
+<script>
+    $(function () {
+            const ROWS = 20;
+            const COLS = 20;
+            const SPEED = 200;
+
+            let board = []
+            let snake = [];
+            let obstacle = [];
+            let food = null;
+
+            let running = false;
+            let timer = null;
+            let score = 0;
+
+            let direction = "right";
+            let nextDirection = "right";
+
+        function generateBoard() {  
+            const $board = $("#board").empty();
+
+            for (let i = 0; i < ROWS; i++) {
+                const row = [];
+                const $tr = $("<tr>");
+                for(let j = 0; j < COLS; j++) {
+                    const $td = $("<td>");
+                    $tr.append($td);
+                    row.push($td);
+                }
+
+                $board.append($tr);
+                board.push(row);
+            }
+                
+        }
+
+        function init() {
+
+            const midR = Math.floor(ROWS/2);
+            const midC = Math.floor(COLS/2);
+
+            snake = [
+                { r: midR - 0 , c: midC - 0 },
+                { r: midR , c: midC - 1 },
+                { r: midR , c: midC - 2 },
+            ]
+
+            direction = nextDirection = "right";
+
+            score = 0;
+
+            $("#score").text(score);
+
+            generateBoard();
+            generateObstacle();
+            generateFood();
+            draw();
+        }
+
+        function generateObstacle() {
+            obstacle = [];
+            let pos;
+            for( let i = 0 ; i < 6; i++) {
+                do {
+                    pos = {
+                        r: Math.floor(Math.random() * ROWS),
+                        c: Math.floor(Math.random() * COLS),
+                    }
+                } while (occupied(pos))
+
+                board[pos.r][pos.c].addClass("obstacle");
+                obstacle.push(pos);
+            }
+
+
+        }
+
+        
+        function generateFood() {
+            let pos;
+
+            do {
+                pos = {
+                    r: Math.floor(Math.random() * ROWS),
+                    c: Math.floor(Math.random() * COLS),
+                }
+            } while (occupied(pos))
+
+            food = pos;
+            
+        }
+
+        function occupied({r,c}) {
+            return (
+            snake.some((s) => s.r === r && s.c === c) ||
+            obstacle.some((o) => o.r === r && o.c === c )
+        )}
+
+        function draw() {
+            $("td").removeClass("snake obstacle head food");
+
+            snake.forEach((s,i) =>{
+                board[s.r][s.c].addClass(i === 0 ? "head" : "snake");
+            })
+
+            obstacle.forEach((o,i) =>{
+                board[o.r][o.c].addClass("obstacle");
+            })
+
+            board[food.r][food.c].addClass("food");
+            
+        }
+        
+
+        function move() {
+
+            direction = nextDirection;
+
+            const head = { ...snake[0]};
+
+            if(direction === "up") head.r--;
+            if(direction === "down") head.r++;
+            if(direction === "left") head.c--;
+            if(direction === "right") head.c++;
+
+            head.c = (head.c + COLS) % COLS
+            head.r = (head.r + ROWS) % ROWS
+
+
+            if(occupied(head)) return gameOver();
+
+            snake.unshift(head);
+
+            if(head.r === food.r && head.c === food.c) {
+                score++;
+                $("#score").text(score);
+                generateFood();
+            } else {
+                snake.pop();
+            }
+
+            
+
+
+            draw();
+        }
+
+        $(document).keydown((e) => {
+            if(e.key ==="ArrowUp" && direction !== "down") nextDirection = "up";
+            if(e.key ==="ArrowDown" && direction !=="up") nextDirection = "down";
+            if(e.key  === "ArrowLeft" && direction !== "right") nextDirection = "left";
+            if(e.key === "ArrowRight" && direction !== "left") nextDirection = "right";
+
+        }) 
+
+
+
+
+        function start() {
+            console.log("start");
+
+            if(running) return;
+            running = true;
+            timer = setInterval(move,SPEED);
+        }
+
+        function pause() {
+            if(!running) return;
+            running = false;
+            clearInterval(timer);
+        }
+
+        function restart() {
+            pause();
+            init();
+        }
+
+        function gameOver() {
+            pause();
+            alert("Game Over!")
+        }
+
+        $("#start").click(start);
+        $("#pause").click(pause);
+        $("#restart").click(restart);
+
+        init();
+    })
+</script>
+</html>

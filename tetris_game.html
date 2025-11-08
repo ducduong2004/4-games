@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <title>Document</title>
+  <style>
+    body {
+      background-color: #000;
+      color: #fff;
+      text-align: center;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 20px auto;
+    }
+
+    td {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #555;
+    }
+
+    .I {
+      background-color: red;
+    }
+
+    .O {
+      background-color: pink;
+    }
+
+    .T {
+      background-color: blue;
+    }
+
+    .S {
+      background-color: yellow;
+    }
+
+    .Z {
+      background-color: brown;
+    }
+
+    .L {
+      background-color: skyblue;
+    }
+
+    .J {
+      background-color: green;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Tetris game</h1>
+  <p>Socre <span id="score">0</span></p>
+  <table id="board"></table>
+  <button id="start">start</button>
+  <script>
+    $(function () {
+      // game board size
+      const Row = 20;
+      const Col = 10;
+      // màu và các hình
+      const Colors = ["I", "O", "T", "Z", "S", "L", "J"];
+      const Shapes = {
+        I: [[1, 1, 1, 1]],
+        O: [
+          [1, 1],
+          [1, 1],
+        ],
+        T: [
+          [1, 1, 1],
+          [0, 1, 0],
+        ],
+        S: [
+          [0, 1, 1],
+          [1, 1, 0],
+        ],
+        Z: [
+          [1, 1, 0],
+          [0, 1, 1],
+        ],
+        J: [
+          [1, 0, 0],
+          [1, 1, 1],
+        ],
+        L: [
+          [0, 0, 1],
+          [1, 1, 1],
+        ],
+      };
+      let board = [];
+      let cells = [];
+
+      let pos = { x: 3, y: 0 };
+      let current;
+
+      let running = false;
+      let score = 0;
+
+      function CreateBoard() {
+        for (let x = 0; x < Row; x++) {
+          const tr = $("<tr/>");
+          let row = [];
+          for (let y = 0; y < Col; y++) {
+            const td = $("<td/>");
+            tr.append(td);
+            row.push(td);
+          }
+          $("#board").append(tr);
+          cells.push(row);
+          board.push(Array(Col).fill(0));
+        }
+      }
+
+      function Draw() {
+        $("td").removeClass().css("background-color", "")
+        for (let x = 0; x < Row; x++) {
+          for (let y = 0; y < Col; y++) {
+            if (board[x][y]) {
+              cells[x][y].addClass(board[x][y]);
+            }
+          }
+        }
+        current.shape.forEach((row, y) =>
+          row.forEach((v, x) => {
+            if (v && pos.y + y >= 0) {
+              cells[pos.y + y][pos.x + x].addClass(current.color);
+            }
+          })
+        );
+      }
+
+      function Collide(xOff = 0, yOff = 0, cur = current.shape) {
+        return cur.some((row, y) =>
+          row.some((v, x) => {
+            let nx = pos.x + x + xOff;
+            let ny = pos.y + y + yOff;
+            return v && (nx < 0 || nx >= Col || ny >= Row || board[ny]?.[nx]);
+          })
+        );
+      }
+
+      function Merge() {
+        current.shape.forEach((row, y) =>
+          row.forEach((v, x) => {
+            if (v && pos.y + y >= 0) {
+              board[pos.y + y][pos.x + x] = current.color;
+            }
+          })
+        );
+      }
+
+      function Rotate() {
+        let newshape = current.shape[0]
+          .map((_, i) => current.shape.map((r) => r[i]))
+          .reverse();
+
+        if (!Collide(1, 0, newshape)) current.shape = newshape;
+      }
+
+      function LineClear() {
+        board = board.filter((r) => r.some((v) => !v));
+        const clear = Row - board.length;
+
+        while (board.length < Row) {
+          board.unshift(Array(Col).fill(0));
+        }
+        score += clear * 10;
+        $("#score").text(score);
+      }
+
+      function Spawn() {
+        const k = Colors[Math.floor(Math.random() * Colors.length)];
+        current = { shape: Shapes[k].map((r) => r.slice()), color: k };
+        pos = { x: 3, y: 0 };
+        if (Collide(0, 0)) return GameOver();
+      }
+
+      function GameOver() {
+        // cập nhật state và điểm
+        running = false;
+        alert("Game over !");
+        score = 0;
+        $("#score").text(score);
+        // cập nhật lại bảng game
+        board.forEach((r) => r.fill(0));
+      }
+
+      function Drop() {
+        if (!Collide(0, 1)) {
+          pos.y++;
+        } else {
+          Merge();
+          LineClear();
+          Spawn();
+        }
+        Draw();
+      }
+
+      $(document).keydown((e) => {
+        if (!running) return;
+
+        if (e.key === "ArrowUp" || e.key === " ") Rotate();
+        if (e.key === "ArrowDown") Drop();
+        if (e.key === "ArrowLeft" && !Collide(-1, 0)) pos.x--;
+        if (e.key === "ArrowRight" && !Collide(1, 0)) pos.x++;
+
+        Draw();
+      });
+
+      
+      $("#start").click(() => {
+        if (running) return;
+        running = true;
+        Spawn();
+        Draw();
+        (function loop() {
+          if (!running) return;
+          Drop();
+          setTimeout(loop, 500)
+        })();
+      })
+      CreateBoard();
+    });
+  </script>
+</body>
+
+</html>

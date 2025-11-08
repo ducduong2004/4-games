@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIKACHU</title>
+    <style>
+        body {
+            background-color: #fff;
+            text-align: center;
+            margin-top: 50px;
+        }
+
+        table {
+            background-color: #fff;
+            border-collapse: collapse;
+            margin: 20px auto;
+        }
+
+        td{
+            border: 1px solid black;
+            margin: 20px auto;
+            width: 60px;
+            height: 60px;
+        }
+
+        td.selected {
+            background-color: orange;
+            transform: scale(1.1);
+        }
+
+        td.hidden {
+            visibility: hidden;
+        }
+
+        img {
+            object-fit: contain;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+    </style>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <table id="board"></table>
+
+    <div>
+        <button id="restart">restart</button>
+    </div>
+</body>
+    <script>
+        $(function () {
+
+            const ROWS = 6;
+            const COLS = 8;
+            const total = ROWS * COLS;
+
+            let board = [];
+
+            let first = null;
+            let score = 0;
+
+            let pair = [];
+            
+            const dirs = [
+                { dr: 0, dc: 1},
+                { dr: 0, dc: -1},
+                { dr: 1, dc: 0},
+                { dr: -1, dc: 0},
+            ];
+            const icons = [
+                "./asset/1.png",
+                "./asset/2.png",
+                "./asset/3.png",
+                "./asset/4.png",
+                "./asset/5.png",
+                "./asset/6.png",
+            ]
+
+            function createIcon() {
+                pair = [];
+
+                //add icons
+                for(let i = 0; i < total/2; i++) {
+                    const icon = icons[i % icons.length]
+                    pair.push(icon, icon)
+                }
+
+                //shuffle
+                for( let i = pair.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i+1));
+                    [pair[i],pair[j]] = [pair[j],pair[i]];
+
+                }
+            }
+
+            function createBoardGame() {
+                const $board = $("#board").empty();
+                board = [];
+
+                for( let r = 0; r < ROWS; r++) {
+                    const $tr = $("<tr>");
+                    const row = [];
+                    for( let c = 0; c < COLS; c++) {
+
+                        const icon = pair.pop();
+
+                        const $img = $("<img>").attr("src",icon);
+
+                        const $td = $("<td>")
+                            .attr("data-row",r)
+                            .attr("data-col",c)
+                            .append($img);
+                        $tr.append($td);
+                        row.push(icon);
+
+                    }
+
+                    $board.append($tr);
+                    board.push(row);
+
+                }
+
+            }
+
+            // click
+
+            $("#board").on("click", "td", function() {
+
+                const $td = $(this);
+
+                if($td.hasClass("hidden")) return;
+
+                const row = $td.data("row");
+                const col = $td.data("col");
+
+                if(!first) {
+                    first = { $td, row, col};
+                    $td.addClass("selected");
+                    return;
+                }
+
+                if( first.row === row && first.col === col) return;
+
+                $td.addClass("selected");
+
+                const samePicture = (board[row][col] === board[first.row][first.col] ) 
+
+                if(!samePicture) {
+                    setTimeout(() => {
+                        first.$td.removeClass("selected");
+                        $td.removeClass("selected");
+                        first = null;
+                    }, 300);
+                    return;
+                }
+
+                if(canConnect(first, {row, col })) {
+                    setTimeout(() => {
+                        first.$td.addClass("hidden").removeClass("selected");
+                        $td.addClass("hidden").removeClass("selected");
+                        
+                        board[row][col] = null;
+                        board[first.row][first.col] = null;
+                        first = null;
+                    },300)
+                }
+
+            });
+
+            function canConnect(a,b) {
+                if(a.row === b.row && a.col === b.col) return false;
+
+                const H = ROWS + 2;
+                const W = COLS + 2;
+
+                // tao board + padding
+                // const pad = Array.from({ length: H }, (_,i) =>
+                //     Array.from({length: W}, (_, j) => {
+                //         if (i === 0 || j === 0 || i === H - 1 || j === W - 1) return null;
+                //         return board[i-1]?.[j-1] ?? null;
+                //     })
+                // );
+
+                const pad = Array.from({ length: H }, (_, i) =>
+                    Array.from({ length: W }, (_, j) => {
+                        if (i === 0 || j === 0 || i === H - 1 || j === W - 1) return null;
+                        return board[i - 1]?.[j - 1] ?? null;
+                    })
+                );
+
+                const start =  { r: a.row + 1, c: a.col + 1};
+                const end = { r: b.row + 1, c: b.col + 1};
+
+
+                // fast check
+                if(Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1) return true;
+
+                const visited = Array.from({length: H }, () =>
+                    Array.from({length: W }, () => 
+                        [false,false,false,false]
+                    )
+                );
+
+                const q = []
+
+                for(let d = 0; d < 4; d++) {
+                    const nr = start.r + dirs[d].dr;
+                    const nc =  start.c + dirs[d].dc;
+
+                    if(!inRange(nr,nc,H,W)) continue;
+
+                    if((nr === end.r && nc === end.c) || pad[nr][nc] === null) {
+                        visited[nr][nc][d] = true;
+                        q.push({r: nr, c: nc, dir: d, turn: 0});
+                        if(nr === end.r && nc === end.c) return true;
+                    }
+
+                }
+
+                //BFS
+                //cur = { r, c, dir, turn}
+                while(q.length) {
+                    const cur = q.shift();
+                    if(cur.r === end.r && cur.c === end.c) return true;
+
+                    // đi thẳng, không tăng turn
+                    const fr = cur.r + dirs[cur.dir].dr;
+                    const fc = cur.c + dirs[cur.dir].dc;
+
+                    if(
+                        inRange(fr,fc,H,W) &&
+                        ((fr === end.r && fc === end.c) || pad[fr][fc] === null)
+                    ) {
+                        if(!visited[fr][fc][cur.dir]) {
+                            visited[fr][fc][cur.dir] = true;
+                            q.push({r: fr, c:fc, dir: cur.dir, turn: cur.turn})
+                        }
+                        
+                    }
+
+
+                    // re, tang turn
+                    for(let nd = 0; nd < 4; nd++) {
+                        if(nd === cur.dir) continue;
+
+                        const nr = cur.r + dirs[nd].dr;
+                        const nc = cur.c + dirs[nd].dc;
+
+                        const newTurn = cur.turn + 1;
+                        if(newTurn > 2) continue;
+
+                        if(
+                            inRange(nr,nc,H,W) &&
+                            ((nr === end.r && nc === end.c) || pad[nr][nc] === null) 
+                        ) {
+                            if(!visited[nr][nc][nd]) {
+                                visited[nr][nc][nd] = true;
+                                q.push({r: nr, c:nc, dir: nd, turn: newTurn});
+                            }
+                        }
+                    }
+
+                }
+                return false;
+
+            }
+
+            function inRange(nr,nc,H,W) {
+                return nr < H && nr >= 0 && nc < W && nc >= 0;
+            } 
+
+
+
+            function init() {
+                score = 0;
+                $("#score").text(score);
+
+                first = null;
+                
+                createIcon();
+                createBoardGame();
+            }
+
+            init();
+
+        })
+
+
+    </script>
+
+</html>

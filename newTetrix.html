@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>tetrix</title>
+
+    <style>
+        body {
+            background-color: #fff;
+            text-align: center;
+        }
+
+        table {
+            margin: 20px auto;
+            border-collapse: collapse;
+
+        }
+
+        td {
+            border: 1px solid black;
+            width: 20px;
+            height: 20px;
+        }
+
+        .I {
+            background-color: red;
+        }
+
+        .O {
+            background-color: green;
+        }
+
+        .L {
+            background-color: blue;
+        }
+
+        
+
+    </style>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <table id="board">
+
+    </table>
+
+    <button id="start"> start </button>
+</body>
+
+<script> 
+    $(function () {
+
+        const ROWS = 20;
+        const COLS = 10;
+        const Speed=500;
+
+        const colors = ["I","O","L"];
+        const shapes = {
+            I: [[1,1,1,1]],
+            O: [
+                [1,1],
+                [1,1],
+            ],
+            L: [
+                [0,0,1],
+                [1,1,1],
+            ]
+
+        }
+
+        let running = false;
+        let board =[];
+        let cells = [];
+        let timer;
+        let pos;
+        let currentShape;
+
+        function generateBoard() {
+            $board = $("#board").empty();
+            board = []
+            cells= []
+
+
+            for(let r = 0; r < ROWS; r++) {
+                const $tr = $("<tr>");
+                let row = [];
+
+                for(let c =0; c < COLS; c++) {
+                    
+                    const $td = $("<td>");
+                    $tr.append($td);
+                    row.push($td);
+
+                }
+
+                $board.append($tr);
+                cells.push(row);
+                board.push(Array(COLS).fill(0));
+            }
+
+        }
+
+
+        function spawn() {
+            pos = {x: 3, y: 0} 
+
+            const k = colors[Math.floor(Math.random() * colors.length)];
+            currentShape = { shape: shapes[k].map((r) => r.slice()), color: k};
+
+            draw();
+        }
+
+        function draw() {
+            $("td").removeClass().css("background-color","");
+
+            for(let x = 0 ; x < ROWS; x++) {
+                for(let y =0; y < COLS; y++) {
+                    cells[x][y].addClass(board[x][y]);
+                }
+            }
+
+            currentShape.shape.forEach((row, y) => 
+                row.forEach((v,x) => {
+                    if(v && pos.y + y >= 0) {
+                        cells[pos.y + y][pos.x+x].addClass(currentShape.color);
+                    }
+                })
+            )
+
+        }
+
+        function drop() {
+            if(!Collision(0,1)){
+                pos.y++;
+            } else {
+                Merge();
+                LineClear();
+                spawn();
+            }
+
+            draw();
+        }
+
+        function LineClear() {
+            board = board.filter((r) => r.some((v) => !v));
+
+            while(board.length < ROWS) {
+                board.unshift(Array(COLS).fill(0));
+            }
+        }
+
+        function rotate() {
+            const newshape = currentShape.shape[0]
+                .map((_,i) => currentShape.shape.map((r) => r[i]))
+                .reverse();
+
+            if(!Collision(1,0,newshape)) currentShape.shape = newshape;
+        }
+
+        function Merge() {
+            currentShape.shape.forEach((row,y) =>
+                row.forEach((v,x) => {
+                    if( v && pos.y + y >= 0) {
+                        board[pos.y + y][pos.x+x] = currentShape.color;
+                    }
+                })
+            )
+        }
+
+        $(document).keydown((e) =>{
+
+            if(!running) return;
+            if(e.key === "ArrowUp") rotate();
+
+            if(e.key === "ArrowDown") drop();
+            if(e.key === "ArrowLeft" && Collision(-1,0)) pos.x--;
+            if(e.key === "ArrowRight" && Collision(1,0)) pos.x++;
+
+            draw();
+
+        })
+
+        function Collision( xOff = 0, yOff = 0, cur = currentShape) {
+            return cur.shape.some((row,y) => 
+                row.some((v,x) => {
+                    nx = pos.x + x + xOff;
+                    ny = pos.y + y + yOff;
+                    return (nx < 0 || nx >= COLS || ny >= ROWS) || board[ny]?.[nx];
+                })
+            )
+        }
+
+        $("#start").click(start);
+
+        function start() {
+            if(running) return;
+            running = true;
+            spawn();
+            timer = setInterval(drop,Speed);
+        }
+
+        function init() {
+            generateBoard();
+        }
+
+        init();
+
+    })
+
+</script>
+</html>
